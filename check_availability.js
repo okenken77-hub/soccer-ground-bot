@@ -32,6 +32,10 @@ function todayStr(offsetDays = 0) {
 
 // 当日分は(時間が過ぎていたり前日までの受付だったりで)意味が薄いので、明日から数える
 const FIRST_DAY_OFFSET = 1;
+// 観音新町PDFの読み取り方式の版。変えると保存済みの結果を使い回さず読み直す(2: ページの月を見出しから取得)
+const KANON_PARSER_VERSION = 2;
+// 予定表の先の月は、抽選前でまだ予約が入っていないだけで空いて見える。通知・おすすめはこの日数以内に限る
+const KANON_TRUST_DAYS = 35;
 // 夜間枠の文字列の書式の版。変えたときは1回だけ差分通知を抑える
 const NIGHT_FORMAT = 2;
 // これより短い空き枠(例: 30分)は通知・一覧から除く
@@ -372,7 +376,7 @@ async function collectKanon(prevSchedule) {
 async function collectKanonSchedule(docs, prevSchedule) {
   const doc = docs.find((d) => /\.pdf$/i.test(d.url) && /予約状況|予定表/.test(d.title));
   if (!doc) return prevSchedule || null;
-  if (prevSchedule && prevSchedule.url === doc.url && prevSchedule.byDate) return prevSchedule;
+  if (prevSchedule && prevSchedule.url === doc.url && prevSchedule.byDate && prevSchedule.parserVersion === KANON_PARSER_VERSION) return prevSchedule;
   try {
     const m = doc.title.match(/(\d{4})年(\d{1,2})月/);
     if (!m) throw new Error("タイトルから年月を読み取れません: " + doc.title);
@@ -381,10 +385,10 @@ async function collectKanonSchedule(docs, prevSchedule) {
     const buf = Buffer.from(await res.arrayBuffer());
     const byDate = await parseKanonPdf(buf, Number(m[1]), Number(m[2]));
     if (Object.keys(byDate).length < 28) throw new Error("読み取れた日数が少なすぎます: " + Object.keys(byDate).length);
-    return { url: doc.url, title: doc.title, byDate };
+    return { url: doc.url, title: doc.title, byDate, parserVersion: KANON_PARSER_VERSION };
   } catch (err) {
     console.error("[warn] 観音新町PDFの自動読み取りに失敗(リンクのみ表示): " + err.message);
-    return prevSchedule && prevSchedule.url === doc.url ? prevSchedule : null;
+    return prevSchedule && prevSchedule.url === doc.url && prevSchedule.parserVersion === KANON_PARSER_VERSION ? prevSchedule : null;
   }
 }
 
@@ -423,7 +427,9 @@ function diffKanon(prev, curr, prevSchedule, currSchedule) {
   if (prevSchedule && currSchedule && prevSchedule.url !== currSchedule.url) {
     const prevSlots = kanonTargetSlots(prevSchedule);
     const currSlots = kanonTargetSlots(currSchedule);
+    const trustUntil = todayStr(KANON_TRUST_DAYS);
     for (const date of Object.keys(currSlots)) {
+      if (date > trustUntil) continue; // 先の月は抽選前で空いて見えるだけのことが多い
       const prevSet = new Set(prevSlots[date] || []);
       const added = currSlots[date].filter((x) => !prevSet.has(x));
       if (added.length && (date in prevSlots || prevSchedule.byDate[date])) {
@@ -982,6 +988,10 @@ function scoreSlot(s, holidaySet) {
   else if (s.source === "hatsukaichi") { score += 6; }
 
   if (s.label) { score -= 5; reasons.push(s.label); }
+  if (s.source === "pdf" && Math.round((Date.parse(s.date + "T00:00:00Z") - Date.parse(todayStr(0) + "T00:00:00Z")) / 86400000) > KANON_TRUST_DAYS) {
+    score -= 12;
+    reasons.push("先の月は抽選前で空いて見える可能性");
+  }
 
   const daysAhead = Math.round((Date.parse(s.date + "T00:00:00Z") - Date.parse(todayStr(0) + "T00:00:00Z")) / 86400000);
   if (s.source === "hatsukaichi" && daysAhead > 35) {
@@ -1077,7 +1087,7 @@ function generateTextSummary(state) {
 
   out.push("", "## 注意");
   out.push("- 広島市・府中町の施設は予約システムの実データ。廿日市市は予約が登録されていない先の日付ほど「空き」に見えます(12月は特に)。11月分は公式カレンダーと突き合わせ済みです。");
-  out.push("- 観音新町運動広場は管理者が公開する月間予定表PDFの読み取り(A〜Dは4面の区画)。公開時点の情報で、以降の予約は反映されません。");
+  out.push("- 観音新町運動広場は管理者が公開する月間予定表PDFの読み取り(A〜Dは4面の区画)。公開時点の情報で、以降の予約は反映されません。先の月は抽選前でまだ予約が入っておらず、実際より空いて見えます(35日より先は通知・おすすめの対象外)。");
   out.push("- 夜間の時間枠が無い広島市の5施設(西風新都東公園・若葉台中央公園・伴西公園・倉掛公園・畑賀公園)は夜の一覧から除外。");
   out.push("- 府中町の施設(揚倉山・空城山公園)は予約受付が約1か月先まで。先の日付は「情報なし」です。");
   out.push("", "## 問い合わせ先");
