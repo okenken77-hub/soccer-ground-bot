@@ -46,11 +46,11 @@ const HIROSHIMA = {
     { name: "チェリーゴード空城パーク(空城山公園)", area: "安芸郡府中町", city: "府中町", fc: "8020", roomCode: "101", roomName: "多目的広場", hasNightFrames: true },
     // 広島グリーンアリーナ(広島県立総合体育館, 広島市中区基町)。屋内の体育館で、フットサルが利用目的に含まれる。
     // 時間枠は9:00-21:00の1時間単位。大アリーナ・小アリーナは区画(全面/半面/1/4面)ごとに予約状況が分かれるため、
-    // フットサルに使える大きさの区画(全面・半面・3/4面)だけを見る。申込・問合せ: 082-228-1111(初めての利用は団体登録が必要)。
+    // フットサルに使える大きさの区画だけを見る(大アリーナ=全面・半面・3/4面、小アリーナ=全面のみ。小アリーナの半面はフットサルに使えない)。申込・問合せ: 082-228-1111(初めての利用は団体登録が必要)。
     // fc は状態保存用の一意キー(同じ施設の室場が2つあるため)で、通信には apiFc を使う。
     // nightOnly: 昼間の空きは出さず、夜間(17:00以降)の枠だけを対象にする。
     { name: "広島グリーンアリーナ 大アリーナ(体育館)", area: "広島市中区", fc: "0111-100", apiFc: "0111", roomCode: "100", roomName: "大アリーナ", hasNightFrames: true, multiCourt: true, nightOnly: true, purpose: FUTSAL_PURPOSE, courtInclude: ["全面", "半面A+B", "半面C+D", "3/4面H", "3/4面I"] },
-    { name: "広島グリーンアリーナ 小アリーナ(体育館)", area: "広島市中区", fc: "0111-110", apiFc: "0111", roomCode: "110", roomName: "小アリーナ", hasNightFrames: true, multiCourt: true, nightOnly: true, purpose: FUTSAL_PURPOSE, courtInclude: ["全面", "半面F", "半面G"] },
+    { name: "広島グリーンアリーナ 小アリーナ(体育館)", area: "広島市中区", fc: "0111-110", apiFc: "0111", roomCode: "110", roomName: "小アリーナ", hasNightFrames: true, multiCourt: true, nightOnly: true, purpose: FUTSAL_PURPOSE, courtInclude: ["全面"] },
   ],
 };
 
