@@ -110,7 +110,7 @@ async function fetchHiroshimaFacility(cookie, facility, startDate, endDate) {
     endDate,
     roomCode: null,
     courtSize: null,
-    utilizationPurpose: [HIROSHIMA.utilizationPurpose],
+    utilizationPurpose: [facility.purpose || HIROSHIMA.utilizationPurpose],
     usePeople: null,
     room: { roomCode: facility.roomCode, roomName: facility.roomName },
     toggleTimeType: false,
@@ -120,7 +120,7 @@ async function fetchHiroshimaFacility(cookie, facility, startDate, endDate) {
     requestId: null,
     period: 35,
   };
-  const url = `https://yoyacool.e-harp.jp/facility/FacilityAvailability/GetCalendar/${HIROSHIMA.lgc}/${facility.fc}`;
+  const url = `https://yoyacool.e-harp.jp/facility/FacilityAvailability/GetCalendar/${HIROSHIMA.lgc}/${facility.apiFc || facility.fc}`;
   const res = await fetchRetry(url, {
     method: "POST",
     headers: {
@@ -152,7 +152,7 @@ async function fetchHiroshimaNightSlotsForDate(cookie, facility, date) {
     endDate: date,
     roomCode: null,
     courtSize: null,
-    utilizationPurpose: [HIROSHIMA.utilizationPurpose],
+    utilizationPurpose: [facility.purpose || HIROSHIMA.utilizationPurpose],
     usePeople: null,
     room: { roomCode: facility.roomCode, roomName: facility.roomName },
     toggleTimeType: false,
@@ -161,7 +161,7 @@ async function fetchHiroshimaNightSlotsForDate(cookie, facility, date) {
     allowInternetRequest: null,
     requestId: null,
   };
-  const url = `https://yoyacool.e-harp.jp/facility/FacilityAvailability/GetDay/${HIROSHIMA.lgc}/${facility.fc}`;
+  const url = `https://yoyacool.e-harp.jp/facility/FacilityAvailability/GetDay/${HIROSHIMA.lgc}/${facility.apiFc || facility.fc}`;
   const res = await fetchRetry(url, {
     method: "POST",
     headers: {
@@ -185,7 +185,12 @@ async function fetchHiroshimaNightSlotsForDate(cookie, facility, date) {
   }
 
   const allCourts = data.rooms?.[0]?.courts || [];
-  const courts = facility.multiCourt ? allCourts : allCourts.slice(0, 1);
+  const normCourt = (n) => String(n).normalize("NFKC");
+  const courts = facility.multiCourt
+    ? facility.courtInclude
+      ? allCourts.filter((c) => facility.courtInclude.includes(normCourt(c.courtName)))
+      : allCourts
+    : allCourts.slice(0, 1);
 
   // 1区画分: 夜間枠のうち空き(A始まり)が連続する区間を {from,to} で返す
   const nightRanges = (court) => {
@@ -452,7 +457,7 @@ function diffHiroshima(prev, curr) {
 
     const prevByDate = prevEntry.day;
     const currByDate = currEntry.day;
-    if (prevByDate && currByDate) {
+    if (prevByDate && currByDate && !facility.nightOnly) {
       for (const date of Object.keys(currByDate)) {
         const prevStatus = prevByDate[date];
         const currStatus = currByDate[date];
@@ -587,7 +592,7 @@ function buildTargetSection(state) {
       .map((d) => {
         const off = isOffDay(d, holidays);
         const nightSlots = night[d] || [];
-        if (off) {
+        if (off && !facility.nightOnly) {
           if (!isAvailableStatus(entry.day[d])) return null;
           return entryHtml(d, nightSlots.length ? "全日 / 夜 " + nightSlots.join(", ") : "全日", true);
         }
@@ -906,6 +911,8 @@ const CONTACTS = {
   "8020": "082-286-3274",
   "8021": "082-286-3274",
   kanon: "082-233-1012",
+  "0111-100": "082-228-1111(初回は団体登録が必要)",
+  "0111-110": "082-228-1111(初回は団体登録が必要)",
   greenfield: "0829-31-5980",
   shohoku: "0829-31-5980",
   suncherry_field: "0829-31-5980",
@@ -1087,6 +1094,7 @@ function generateTextSummary(state) {
 
   out.push("", "## 注意");
   out.push("- 広島市・府中町の施設は予約システムの実データ。廿日市市は予約が登録されていない先の日付ほど「空き」に見えます(12月は特に)。11月分は公式カレンダーと突き合わせ済みです。");
+  out.push("- 広島グリーンアリーナ(広島県立総合体育館)は屋内の体育館で、フットサルの区画(大アリーナ=全面・半面、小アリーナ=全面・半面)の夜間枠だけを対象にしています。貸切・区分利用(抽選)が中心で、初めての利用は団体登録が必要です。");
   out.push("- 観音新町運動広場は管理者が公開する月間予定表PDFの読み取り(A〜Dは4面の区画)。公開時点の情報で、以降の予約は反映されません。先の月は抽選前でまだ予約が入っておらず、実際より空いて見えます(35日より先は通知・おすすめの対象外)。");
   out.push("- 夜間の時間枠が無い広島市の5施設(西風新都東公園・若葉台中央公園・伴西公園・倉掛公園・畑賀公園)は夜の一覧から除外。");
   out.push("- 府中町の施設(揚倉山・空城山公園)は予約受付が約1か月先まで。先の日付は「情報なし」です。");
